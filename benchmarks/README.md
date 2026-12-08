@@ -262,6 +262,8 @@ python benchmarks/analysis/yuan2019/yuan2019_primary.py            # --calib fir
 # 2. evaluation ICA fitted separately per condition (no pipeline rerun)
 python benchmarks/analysis/yuan2019/yuan2019_percond_ica.py
 python benchmarks/analysis/yuan2019/yuan2019_percond_ica.py --describe
+# per-block energies in the whole-session evaluation ICA (no pipeline rerun)
+python benchmarks/analysis/yuan2019/yuan2019_by_condition.py
 
 # 3. oddball ERPs at each pipeline stage (no pipeline rerun)
 python benchmarks/analysis/yuan2019/yuan2019_erp_waves_fig.py Cz Pz
@@ -275,6 +277,7 @@ python benchmarks/analysis/yuan2019/yuan2019_p300_fig.py
 | `yuan2019_qc.py` | xdf loader (`load`), marker pairing into condition blocks (`blocks`), per-channel QC tables |
 | `yuan2019_primary.py` | Motion recording, 500 → 250 Hz, `benchmarks/config/reference.yaml`. Calibration variants (`--calib`): `first120` = first 120 s of the opening eyes-closed rest (causal, default); `eye_rest` = rest blocks of the separate eye recording; `eor_same` = eyes-open-rest blocks of the same recording (non-causal). `--part eye` runs the eye-artifact recording. Output: `<results>/yuan2019_primary_<calib>/{subj}_stages.npz`, `{subj}_windows.npz`, `{subj}_eval_ica.fif`, `yuan_retention_ics.csv` |
 | `yuan2019_percond_ica.py` | For each subject and condition (`ecr` eyes-closed rest, `odd` seated oddball, `eor` eyes-open rest, `shh` head shake, `shv` head nod, `str` standing, `wlk` walk): concatenate that condition's IIR-stage blocks, fit extended Infomax (seed 42, max_iter 500), label with ICLabel, project the three streams through that unmixing, and write per-block component mean squares to `yuan_percond_ics.csv` |
+| `yuan2019_by_condition.py` | Same per-block table as above but in the whole-session evaluation ICA fitted by `yuan2019_primary.py` (one decomposition per subject, as for the other datasets). Block boundaries from the recorded EEG time stamps. Output: `yuan_block_ics.csv`, `yuan_block_rms.csv` |
 | `yuan2019_erp_waves_fig.py` | Auditory ERPs to the two tone types (`odd_0` 80%, `odd_1` 20%; called standard / target from that ratio) in the four blocks that contain tones (`odd`, `shh`, `shv`, `wlk`), at IIR / ASR / full-pipeline stage. Epochs −200..800 ms, baseline −200..0 ms, no trial rejection; subject average, then mean ± SEM across subjects. Output: `<results>/yuan2019_figures/erp_waves_{ch}.png` |
 | `yuan2019_erp_components_fig.py` | Per-subject mean amplitude in N1 / P2 windows at Cz and a P3 window at Pz (centred on the seated grand-average peaks), by condition and stage. Output: `erp_components.png`, `erp_waves_{ch}_annot.png`, `yuan_erp_components.csv` |
 | `yuan2019_p300.py` | Target-minus-standard difference wave at Pz per subject, condition and stage; amplitude = mean in 274–374 ms (window centred on the seated grand-average peak of the IIR stage), single-trial SD of that window mean over target trials. Output: `yuan_p300.csv`, `yuan_p300_waves.npz` |
