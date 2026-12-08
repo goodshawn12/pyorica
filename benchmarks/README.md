@@ -266,6 +266,8 @@ python benchmarks/analysis/yuan2019/yuan2019_percond_ica.py --describe
 # 3. oddball ERPs at each pipeline stage (no pipeline rerun)
 python benchmarks/analysis/yuan2019/yuan2019_erp_waves_fig.py Cz Pz
 python benchmarks/analysis/yuan2019/yuan2019_erp_components_fig.py
+python benchmarks/analysis/yuan2019/yuan2019_p300.py
+python benchmarks/analysis/yuan2019/yuan2019_p300_fig.py
 ```
 
 | Script | What it does |
@@ -275,6 +277,8 @@ python benchmarks/analysis/yuan2019/yuan2019_erp_components_fig.py
 | `yuan2019_percond_ica.py` | For each subject and condition (`ecr` eyes-closed rest, `odd` seated oddball, `eor` eyes-open rest, `shh` head shake, `shv` head nod, `str` standing, `wlk` walk): concatenate that condition's IIR-stage blocks, fit extended Infomax (seed 42, max_iter 500), label with ICLabel, project the three streams through that unmixing, and write per-block component mean squares to `yuan_percond_ics.csv` |
 | `yuan2019_erp_waves_fig.py` | Auditory ERPs to the two tone types (`odd_0` 80%, `odd_1` 20%; called standard / target from that ratio) in the four blocks that contain tones (`odd`, `shh`, `shv`, `wlk`), at IIR / ASR / full-pipeline stage. Epochs −200..800 ms, baseline −200..0 ms, no trial rejection; subject average, then mean ± SEM across subjects. Output: `<results>/yuan2019_figures/erp_waves_{ch}.png` |
 | `yuan2019_erp_components_fig.py` | Per-subject mean amplitude in N1 / P2 windows at Cz and a P3 window at Pz (centred on the seated grand-average peaks), by condition and stage. Output: `erp_components.png`, `erp_waves_{ch}_annot.png`, `yuan_erp_components.csv` |
+| `yuan2019_p300.py` | Target-minus-standard difference wave at Pz per subject, condition and stage; amplitude = mean in 274–374 ms (window centred on the seated grand-average peak of the IIR stage), single-trial SD of that window mean over target trials. Output: `yuan_p300.csv`, `yuan_p300_waves.npz` |
+| `yuan2019_p300_fig.py` | Figure from the two files above: across-subject median difference wave per condition, per-subject amplitude and single-trial SD by stage. Output: `<results>/yuan2019_figures/erp_diff_Pz.png` |
 
 Tone onsets are converted to sample indices with the recorded EEG time stamps
 (`marker_samples` in `yuan2019_erp_waves_fig.py`): the amplifier runs at about
