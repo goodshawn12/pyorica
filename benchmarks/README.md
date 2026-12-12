@@ -295,3 +295,70 @@ combined by their median, then components of a class by their median within
 subject. Signal amplitude differs strongly between conditions, so retention
 is reported per condition and not pooled over the session. One subject's
 walking blocks (s08, signal lost) are excluded in the scripts.
+
+### Cued-artifact dataset with hand annotations (`physiomotion/`)
+
+Scripts that run the pipeline on PhysioMotion (OpenNeuro ds006386: 30
+subjects, 59 EEG channels at 1000 Hz, six ~21-min runs each, 14 cued
+artifact types with hand-annotated onsets and offsets) and evaluate it
+against the annotations. **The dataset is not part of this repository**;
+only the code is here. Extra dependency: `pandas`.
+
+The analysis keeps the 24 PhysioMotion channels whose names match the
+29-channel driving montage, resamples to 250 Hz, uses
+`benchmarks/config/reference.yaml`, calibrates ASR and ORICA per run on the
+annotated eyes-closed / eyes-open baselines, and excludes the first 8 min of
+each run from all statistics (ORICA convergence).
+
+```bash
+export PYORICA_PHYSIOMOTION_DATA=/path/to/ds006386   # sub-N/eeg/*.edf, annotations/subN_run0R.csv
+# optional: export PYORICA_PHYSIOMOTION_RESULTS=/path/to/results   (default: benchmarks/results/, git-ignored)
+#           export PYORICA_PHYSIOMOTION_FIGS=/path/to/figures      (default: <results>/physiomotion_figures/)
+
+# 1. online ICLabel output per 4-s window, all runs (pipeline run, resumable)
+python benchmarks/analysis/physiomotion/physiomotion_multisubj.py
+python benchmarks/analysis/physiomotion/physiomotion_per_cue.py        # no pipeline rerun
+
+# 2. per-component energy retention, one run per subject (pipeline run, resumable)
+python benchmarks/analysis/physiomotion/physiomotion_primary.py
+python benchmarks/analysis/physiomotion/physiomotion_allclass_bars.py  # no pipeline rerun
+python benchmarks/analysis/physiomotion/physiomotion_cache_figures.py  # no pipeline rerun
+
+# 3. online vs batch ICA on the annotated channels (pipeline run, resumable)
+python benchmarks/analysis/physiomotion/physiomotion_gt_duel.py --only 1 --dryrun   # event pairing only
+python benchmarks/analysis/physiomotion/physiomotion_gt_duel.py
+python benchmarks/analysis/physiomotion/physiomotion_gt_duel.py --agg
+python benchmarks/analysis/physiomotion/physiomotion_gt_duel_splithalf.py
+python benchmarks/analysis/physiomotion/physiomotion_gt_duel_fig.py
+```
+
+| Script | What it does |
+|---|---|
+| `pm_common.py` | Paths (environment variables above), the 29 driving channel names used for channel matching, and an ICLabel classifier that also records the mixing matrix of every window |
+| `physiomotion_multisubj.py` | Runs the pipeline on every run and saves, per 4-s window and ORICA component, the top ICLabel class and its probability (`physiomotion_pilot/pm_sub{S}_run{R}.npz`). Compares the number of high-confidence muscle / eye flags in cued vs quiet windows per subject (`pm_multisubj_summary.csv`) |
+| `physiomotion_per_cue.py` | Same window flags split by cued action (chew, swallow, eyebrow raise, tongue, head movement, ...) → `pm_per_cue_stats.csv` |
+| `physiomotion_primary.py` | One run per subject: evaluation ICA (extended Infomax, seed 42) on the IIR stage, ICLabel labels, and per-component mean square after IIR / ASR / full pipeline → `physiomotion_primary/pm_retention_ics.csv` |
+| `physiomotion_allclass_bars.py` | Retention per ICLabel class from that CSV |
+| `physiomotion_cache_figures.py` | Three figures from saved results: same-rule batch vs online retention in the evaluation source space, component-level retention distributions, and detection latency (time from an annotated onset to the first high-confidence flag, against pseudo-onsets placed in quiet windows) |
+| `physiomotion_gt_duel.py` | Online vs batch ICA scored on the channel signal, without any decomposition or classifier in the measure (see below) |
+| `physiomotion_gt_duel_splithalf.py` | Cross-fitted and cost-matched variants of the annotation-guided reference |
+| `physiomotion_gt_duel_fig.py` | Figure for the comparison |
+
+**Measure used by `physiomotion_gt_duel.py`.** For every cued facial-muscle
+event that overlaps no other annotation, `M` is the 20–45 Hz power on the
+annotated channels during the event divided by the power on the same
+channels in the nearest quiet window of equal length; the subject value is
+the median over events. `M = 1` means the event is no longer visible in that
+band; lower is better. All routes start from the same ASR output:
+
+| Route | Components removed |
+|---|---|
+| `iir`, `asr` | none (stage outputs) |
+| `batch_label` | batch ICA (extended Infomax on the whole ASR stage), every component with an artifact label |
+| `batch_p07` | batch ICA, artifact label and probability ≥ 0.7 (the rule the online pipeline uses) |
+| `online` | the online pipeline |
+| `batch_oracle` | batch ICA with the components chosen **by looking at the annotations** (greedy: remove the component that lowers `M` most). This is an upper-bound reference, not a usable method; it tests whether the batch decomposition contains the cued muscle sources. The cost-matched variant must keep at least as much quiet-window broadband power as the online pipeline in that subject |
+
+The same measure on cued head-movement events is the negative control, and
+quiet-window broadband power relative to ASR is reported as the cost of each
+route.
